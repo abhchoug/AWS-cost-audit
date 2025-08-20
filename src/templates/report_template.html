@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AWS Cost Optimization Report</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+            border-bottom: 3px solid #007acc;
+        }
+        .header h1 {
+            color: #007acc;
+            margin-bottom: 10px;
+        }
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+        .summary-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .summary-card h3 {
+            margin: 0 0 10px 0;
+            font-size: 2em;
+        }
+        .summary-card p {
+            margin: 0;
+            opacity: 0.9;
+        }
+        .section {
+            margin-bottom: 40px;
+        }
+        .section h2 {
+            color: #333;
+            border-bottom: 2px solid #007acc;
+            padding-bottom: 10px;
+        }
+        .chart-container {
+            margin: 20px 0;
+            padding: 20px;
+            background-color: #fafafa;
+            border-radius: 8px;
+        }
+        .recommendations {
+            background-color: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .recommendations h3 {
+            color: #856404;
+            margin-top: 0;
+        }
+        .recommendations ul {
+            margin: 0;
+            padding-left: 20px;
+        }
+        .recommendations li {
+            margin-bottom: 10px;
+        }
+        .service-section {
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .service-section h3 {
+            color: #495057;
+            margin-top: 0;
+        }
+        .resource-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        .resource-table th,
+        .resource-table td {
+            border: 1px solid #dee2e6;
+            padding: 8px 12px;
+            text-align: left;
+        }
+        .resource-table th {
+            background-color: #e9ecef;
+            font-weight: bold;
+        }
+        .resource-table tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+        .optimization-potential {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+            text-align: center;
+        }
+        .optimization-high {
+            background-color: #dc3545;
+            color: white;
+        }
+        .optimization-medium {
+            background-color: #ffc107;
+            color: black;
+        }
+        .optimization-low {
+            background-color: #28a745;
+            color: white;
+        }
+        .cost-amount {
+            font-weight: bold;
+            color: #007acc;
+        }
+        .timestamp {
+            text-align: center;
+            color: #6c757d;
+            font-size: 0.9em;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>AWS Cost Optimization Report</h1>
+            <p>Comprehensive analysis of your AWS resources for cost savings opportunities</p>
+        </div>
+
+        <div class="summary">
+            <div class="summary-card">
+                <h3>{{ summary.total_services_analyzed }}</h3>
+                <p>Resources Analyzed</p>
+            </div>
+            <div class="summary-card">
+                <h3>{{ summary.high_optimization_potential }}</h3>
+                <p>High Priority Items</p>
+            </div>
+            <div class="summary-card">
+                <h3>{{ summary.medium_optimization_potential }}</h3>
+                <p>Medium Priority Items</p>
+            </div>
+            <div class="summary-card">
+                <h3>{{ summary.low_optimization_potential }}</h3>
+                <p>Low Priority Items</p>
+            </div>
+        </div>
+
+        {% if charts.cost_pie_chart %}
+        <div class="section">
+            <h2>Cost Analysis</h2>
+            <div class="chart-container">
+                {{ charts.cost_pie_chart|safe }}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if charts.optimization_potential_chart %}
+        <div class="section">
+            <h2>Optimization Opportunities</h2>
+            <div class="chart-container">
+                {{ charts.optimization_potential_chart|safe }}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if charts.utilization_chart %}
+        <div class="section">
+            <h2>Resource Utilization</h2>
+            <div class="chart-container">
+                {{ charts.utilization_chart|safe }}
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="section">
+            <h2>Key Recommendations</h2>
+            <div class="recommendations">
+                <h3>Top Priority Actions</h3>
+                <ul>
+                {% for recommendation in summary.key_recommendations %}
+                    <li>{{ recommendation }}</li>
+                {% endfor %}
+                </ul>
+            </div>
+        </div>
+
+        {% if analysis_data.ec2_analysis %}
+        <div class="section">
+            <h2>EC2 Analysis</h2>
+            
+            {% if analysis_data.ec2_analysis.instances %}
+            <div class="service-section">
+                <h3>EC2 Instances</h3>
+                <table class="resource-table">
+                    <thead>
+                        <tr>
+                            <th>Instance ID</th>
+                            <th>Type</th>
+                            <th>State</th>
+                            <th>CPU Utilization (%)</th>
+                            <th>Optimization Potential</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for instance in analysis_data.ec2_analysis.instances %}
+                        <tr>
+                            <td>{{ instance.instance_id }}</td>
+                            <td>{{ instance.instance_type }}</td>
+                            <td>{{ instance.state }}</td>
+                            <td>{{ instance.cpu_utilization }}</td>
+                            <td>
+                                <span class="optimization-potential optimization-{{ instance.cost_optimization_potential|lower }}">
+                                    {{ instance.cost_optimization_potential }}
+                                </span>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+
+            {% if analysis_data.ec2_analysis.volumes %}
+            <div class="service-section">
+                <h3>EBS Volumes</h3>
+                <table class="resource-table">
+                    <thead>
+                        <tr>
+                            <th>Volume ID</th>
+                            <th>Size (GB)</th>
+                            <th>Type</th>
+                            <th>State</th>
+                            <th>Optimization Potential</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for volume in analysis_data.ec2_analysis.volumes %}
+                        <tr>
+                            <td>{{ volume.volume_id }}</td>
+                            <td>{{ volume.size_gb }}</td>
+                            <td>{{ volume.volume_type }}</td>
+                            <td>{{ volume.state }}</td>
+                            <td>
+                                <span class="optimization-potential optimization-{{ volume.cost_optimization_potential|lower }}">
+                                    {{ volume.cost_optimization_potential }}
+                                </span>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if analysis_data.rds_analysis %}
+        <div class="section">
+            <h2>RDS Analysis</h2>
+            
+            {% if analysis_data.rds_analysis.instances %}
+            <div class="service-section">
+                <h3>RDS Instances</h3>
+                <table class="resource-table">
+                    <thead>
+                        <tr>
+                            <th>Instance ID</th>
+                            <th>Class</th>
+                            <th>Engine</th>
+                            <th>CPU Utilization (%)</th>
+                            <th>Optimization Potential</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for instance in analysis_data.rds_analysis.instances %}
+                        <tr>
+                            <td>{{ instance.db_instance_identifier }}</td>
+                            <td>{{ instance.db_instance_class }}</td>
+                            <td>{{ instance.engine }}</td>
+                            <td>{{ instance.cpu_utilization }}</td>
+                            <td>
+                                <span class="optimization-potential optimization-{{ instance.cost_optimization_potential|lower }}">
+                                    {{ instance.cost_optimization_potential }}
+                                </span>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+
+            {% if analysis_data.rds_analysis.clusters %}
+            <div class="service-section">
+                <h3>RDS Clusters</h3>
+                <table class="resource-table">
+                    <thead>
+                        <tr>
+                            <th>Cluster ID</th>
+                            <th>Engine</th>
+                            <th>Members</th>
+                            <th>CPU Utilization (%)</th>
+                            <th>Optimization Potential</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for cluster in analysis_data.rds_analysis.clusters %}
+                        <tr>
+                            <td>{{ cluster.db_cluster_identifier }}</td>
+                            <td>{{ cluster.engine }}</td>
+                            <td>{{ cluster.cluster_members_count }}</td>
+                            <td>{{ cluster.cpu_utilization }}</td>
+                            <td>
+                                <span class="optimization-potential optimization-{{ cluster.cost_optimization_potential|lower }}">
+                                    {{ cluster.cost_optimization_potential }}
+                                </span>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if analysis_data.eks_analysis %}
+        <div class="section">
+            <h2>EKS Analysis</h2>
+            <div class="service-section">
+                <h3>EKS Clusters</h3>
+                <table class="resource-table">
+                    <thead>
+                        <tr>
+                            <th>Cluster Name</th>
+                            <th>Nodes</th>
+                            <th>CPU Utilization (%)</th>
+                            <th>Memory Utilization (%)</th>
+                            <th>Optimization Potential</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for cluster in analysis_data.eks_analysis.clusters %}
+                        <tr>
+                            <td>{{ cluster.cluster_name }}</td>
+                            <td>{{ cluster.total_nodes }}</td>
+                            <td>{{ cluster.avg_cpu_utilization }}</td>
+                            <td>{{ cluster.avg_memory_utilization }}</td>
+                            <td>
+                                <span class="optimization-potential optimization-{{ cluster.cost_optimization_potential|lower }}">
+                                    {{ cluster.cost_optimization_potential }}
+                                </span>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if analysis_data.ecs_analysis %}
+        <div class="section">
+            <h2>ECS Analysis</h2>
+            <div class="service-section">
+                <h3>ECS Clusters</h3>
+                <table class="resource-table">
+                    <thead>
+                        <tr>
+                            <th>Cluster Name</th>
+                            <th>Running Tasks</th>
+                            <th>CPU Utilization (%)</th>
+                            <th>Memory Utilization (%)</th>
+                            <th>Optimization Potential</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for cluster in analysis_data.ecs_analysis.clusters %}
+                        <tr>
+                            <td>{{ cluster.cluster_name }}</td>
+                            <td>{{ cluster.running_tasks_count }}</td>
+                            <td>{{ cluster.cluster_cpu_utilization }}</td>
+                            <td>{{ cluster.cluster_memory_utilization }}</td>
+                            <td>
+                                <span class="optimization-potential optimization-{{ cluster.cost_optimization_potential|lower }}">
+                                    {{ cluster.cost_optimization_potential }}
+                                </span>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="timestamp">
+            Report generated on: {{ timestamp }}
+        </div>
+    </div>
+</body>
+</html>
